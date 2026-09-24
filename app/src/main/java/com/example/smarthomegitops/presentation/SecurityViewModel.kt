@@ -60,7 +60,7 @@ class SecurityViewModel : ViewModel() {
     }
 
     private fun startPolling() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             while (isActive) {
                 updateSecurityState()
                 delay(30_000)
