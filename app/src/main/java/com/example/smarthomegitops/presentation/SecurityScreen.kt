@@ -15,10 +15,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Button
 
 @Composable
 fun SecurityScreen(
     state: SecurityUiState,
+    onForceMerge: (Int) -> Unit,
+    onForceReject: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val backgroundColor = when (state) {
@@ -79,6 +82,14 @@ fun SecurityScreen(
                         text = state.comment,
                         color = contentColor
                     )
+
+                    Button(onClick = { onForceMerge(state.pullRequestNumber) }) {
+                        Text("Force Merge")
+                    }
+
+                    Button(onClick = { onForceReject(state.pullRequestNumber) }) {
+                        Text("Force Reject")
+                    }
                 }
 
                 is SecurityUiState.Error -> {

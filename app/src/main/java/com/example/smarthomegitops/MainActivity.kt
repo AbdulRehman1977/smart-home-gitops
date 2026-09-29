@@ -27,7 +27,9 @@ class MainActivity : ComponentActivity() {
 
                 SecurityScreen(
                     state = state,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    onForceReject = { number -> securityViewModel.forceReject(number) },
+                    onForceMerge = { number -> securityViewModel.forceMerge(number) },
                 )
             }
         }

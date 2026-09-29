@@ -8,7 +8,8 @@ sealed interface SecurityUiState {
 
     data class SecurityAlert(
         val confidence: Int,
-        val comment: String
+        val comment: String,
+        val pullRequestNumber: Int
     ) : SecurityUiState
 
     data class Error(

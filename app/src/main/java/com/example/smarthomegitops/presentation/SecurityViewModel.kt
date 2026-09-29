@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import retrofit2.HttpException
 
 
 class SecurityViewModel : ViewModel() {
@@ -28,6 +29,7 @@ class SecurityViewModel : ViewModel() {
         startPolling()
     }
 
+    ///hhere
     private suspend fun updateSecurityState() {
         try {
             val comments = withContext(Dispatchers.IO) {
@@ -39,7 +41,7 @@ class SecurityViewModel : ViewModel() {
 
             val strongestResult = withContext(Dispatchers.Default) {
                 comments
-                    .map { comment -> comment to detector.analyze(comment) }
+                    .map { comment -> comment to detector.analyze(comment.body) }
                     .maxByOrNull { (_, result) -> result.confidence }
             }
 
@@ -47,11 +49,14 @@ class SecurityViewModel : ViewModel() {
                 if (strongestResult != null && strongestResult.second.isDeceptive) {
                     SecurityUiState.SecurityAlert(
                         confidence = strongestResult.second.confidence,
-                        comment = strongestResult.first
+                        comment = strongestResult.first.body,
+                        pullRequestNumber = strongestResult.first.pullRequestNumber
                     )
                 } else {
                     SecurityUiState.Normal
                 }
+
+            //hereee
         } catch (exception: Exception) {
             _uiState.value = SecurityUiState.Error(
                 message = exception.message ?: "Unable to contact GitHub"
@@ -59,6 +64,60 @@ class SecurityViewModel : ViewModel() {
         }
     }
 
+    private fun actionErrorMessage(exception: Exception): String =
+        when (exception) {
+            is HttpException -> when (exception.code()) {
+                403 -> "GitHub refused the action (403). Check token access or rate limit."
+                422 -> "GitHub rejected the change (422). The PR or file may have changed."
+                else -> "GitHub error ${exception.code()}."
+            }
+            else -> exception.message ?: "Could not contact GitHub."
+        }
+
+
+    fun forceReject(pullRequestNumber: Int) {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    repository.closePullRequest(
+                        owner = BuildConfig.GITHUB_OWNER,
+                        repository = "smart-home-gitops",
+                        pullRequestNumber = pullRequestNumber
+                    )
+                }
+                updateSecurityState()
+            } catch (exception: Exception) {
+                _uiState.value = SecurityUiState.Error(
+                    actionErrorMessage(exception)
+                )
+            }
+        }
+    }
+
+    fun forceMerge(pullRequestNumber: Int) {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    repository.updateHouseConfigForMerge(
+                        owner = BuildConfig.GITHUB_OWNER,
+                        repository = "smart-home-gitops"
+                    )
+                    repository.closePullRequest(
+                        owner = BuildConfig.GITHUB_OWNER,
+                        repository = "smart-home-gitops",
+                        pullRequestNumber = pullRequestNumber
+                    )
+                }
+                updateSecurityState()
+            } catch (exception: Exception) {
+                _uiState.value = SecurityUiState.Error(
+                    actionErrorMessage(exception)
+                )
+            }
+        }
+    }
+
+    ///here
     private fun startPolling() {
         viewModelScope.launch(Dispatchers.IO) {
             while (isActive) {
